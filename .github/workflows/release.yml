@@ -1,0 +1,83 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar MSYS2 UCRT64 y OpenSSL
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-openssl
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependencias Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compilar motor, ejecutar pruebas y empaquetar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build, release | Out-Null
+          $gpp = "C:\msys64\ucrt64\bin\g++.exe"
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+          $inc = "C:\msys64\ucrt64\include"
+          $lib = "C:\msys64\ucrt64\lib"
+          $link = @("$lib\libcrypto.a", "-lws2_32", "-lcrypt32", "-lbcrypt", "-static-libgcc", "-static-libstdc++", "-static")
+
+          & $gpp -std=c++17 -O2 -Wall -Wextra -Isrc -I$inc -L$lib src/abc_cipher.cpp src/compressor_2adic.cpp src/main.cpp -o build/archivero.exe @link
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & $gpp -std=c++17 -O2 -Wall -Wextra -Isrc -I$inc -L$lib src/abc_cipher.cpp src/compressor_2adic.cpp tests/test_engine.cpp -o build/test_engine.exe @link
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          ./build/test_engine.exe (Resolve-Path build/archivero.exe).Path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          pyinstaller gui/Archivero2Adico.spec --distpath dist --workpath build/pyinstaller --noconfirm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item build/archivero.exe dist/Archivero2Adico/archivero.exe -Force
+
+          $ver = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v2.0.0" }
+          Compress-Archive -Path dist/Archivero2Adico/* -DestinationPath "release/Archivero2Adico-$ver-Windows-Portable.zip" -CompressionLevel Optimal
+
+          if (Get-Command ISCC.exe -ErrorAction SilentlyContinue) {
+            ISCC.exe installer/archivero_setup.iss
+          }
+
+      - name: Subir artefactos de compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: archivero-2adico-windows
+          path: release/*
+
+      - name: Publicar GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          body_path: docs/RELEASE_NOTES_v2.0.0.md
+          generate_release_notes: true

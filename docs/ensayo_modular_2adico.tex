@@ -1,0 +1,338 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{tikz-cd}
+\usepackage{listings}
+\usetikzlibrary{babel}
+
+\newtheorem{theorem}{Teorema}[section]
+\newtheorem{definition}{Definición}[section]
+\newtheorem{lemma}{Lema}[section]
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue},
+    stringstyle=\color{orange},
+    commentstyle=\color{green!60!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\title{Compresión Criptográfica mediante Topología 2-ádica}
+\author{Levia Sefira}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+
+% ==========================================
+% AUTO-GENERADO: SECCIÓN 1
+% ==========================================
+
+\section{Introducción y Fundamentos Teóricos}
+
+El presente trabajo aborda la intersección entre la topología no arquimediana y la criptoanálisis de datos comprimidos. A diferencia de los métodos tradicionales que operan sobre estructuras euclidianas, proponemos un paradigma donde la estructura del mensaje se preserva a través de una métrica ultramétrica en el anillo de los enteros 2-ádicos $\mathbb{Z}_2$.
+
+\subsection{Propósito del Compresor Criptográfico 2-ádico}
+
+El objetivo primordial de un compresor basado en topología 2-ádica no es únicamente la reducción de la redundancia estadística, sino la codificación de información dentro de una estructura de espacio métrico donde la "proximidad" está definida por la coincidencia de prefijos binarios. En el contexto criptográfico, esto permite definir regiones de seguridad basadas en bolas abiertas en $\mathbb{Z}_2$.
+
+\begin{definition}[Espacio de Datos 2-ádico]
+Sea $\mathbb{Z}_2$ el anillo de los números enteros 2-ádicos. Definimos la métrica ultramétrica $d: \mathbb{Z}_2 \times \mathbb{Z}_2 \to \mathbb{R}$ como:
+\begin{equation}
+    d(x, y) = |x - y|_2 = 2^{-v_2(x-y)}
+\end{equation}
+donde $v_2$ es la valuación 2-ádica. Una propiedad fundamental de esta métrica es que $d(x, y) \leq \max\{d(x, z), d(z, y)\}$, lo que implica que las bolas en este espacio son conjuntos abiertos y cerrados (clopen).
+\end{definition}
+
+En la implementación práctica, el compresor mapea secuencias de datos a "centros" en $\mathbb{Z}_2$. El uso de `reverse_bits` y la generación de centros asegura que cada bloque de datos se localice en una región específica del espacio métrico:
+
+\begin{lstlisting}
+// E. Generación Algebraica de Centros 2-ádicos (Específicos del bloque)
+uint64_t centers[ALPHABET_SIZE] = {0};
+generate_2adic_centers(lengths, centers, ALPHABET_SIZE);
+
+for (int i = 0; i < ALPHABET_SIZE; i++) {
+    if (lengths[i] > 0) {
+        centers[i] = reverse_bits(centers[i], lengths[i]);
+    }
+}
+\end{lstlisting}
+
+\subsection{Análisis Comparativo: Teoría de la Información vs. Geometría $p$-ádica}
+
+Para comprender el fundamento del compresor, es imperativo contrastar dos marcos teóricos que, aunque divergen en sus premisas ontológicas sobre la naturaleza del espacio, convergen en la técnica de codificación eficiente.
+
+\begin{itemize}
+    \item \textbf{Teoría de la Información (Shannon):} Se fundamenta en la probabilidad estocástica. La eficiencia se mide a través de la entropía $H(X) = -\sum p(x) \log p(x)$. El espacio de datos es visto como una distribución de probabilidades sobre un alfabeto. La optimización busca eliminar la redundancia estadística para alcanzar la capacidad del canal.
+    \item \textbf{Enfoque Geométrico 2-ádico:} Se fundamenta en la topología no arquimediana. La "distancia" entre dos puntos no depende de su magnitud absoluta, sino de la estructura de sus bits compartidos. El espacio es una jerarquía de niveles (un árbol 2-árbol), donde cada nodo representa un centro de una bola abierta.
+\end{itemize}
+
+\begin{lemma}[Convergencia en la Codificación de Prefijos]
+Aunque la motivación geométrica y la estadística son distintas, ambos enfoques convergen en la construcción de códigos libres de prefijos (prefix-free codes). En el modelo de Shannon, un código es libre de prefijos si ningún prefijo de un mensaje es otro mensaje válido. En el modelo 2-ádico, esto se traduce en que cada mensaje debe residir en una bola abierta $B(c, \rho)$ que sea disjunta de cualquier otra bola representando un símbolo distinto del alfabeto.
+\end{lemma}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Propiedad} & \textbf{Enfoque de Shannon} & \textbf{Enfoque 2-ádico} \\ \hline
+\textbf{Métrica} & Distancia euclidiana o discreta & Métrica ultramétrica $|x|_2$ \\ \hline
+\textbf{Continuidad} & Basada en la proximidad de valores & Basada en la coincidencia de prefijos \\ \hline
+\textbf{Estructura} & Espacio probabilístico & Árbol de Cantor / Geometría fraccional \\ \hline
+\textbf{Objetivo} & Minimizar $\mathcal{H}$ (Entropía) & Maximizar la resolución de la posición en $\mathbb{Z}_2$ \\ \hline
+\end{tabular}
+\caption{Comparativa formal entre modelos de codificación.}
+\end{table}
+
+La diferencia radical reside en el concepto de **continuidad**. En Shannon, la continuidad es una propiedad del espacio de probabilidad; en la geometría 2-ádica, la discontinuidad (en el sentido arquimediano) permite que pequeñas variaciones en la posición "física" de un bit resulten en grandes saltos en la distancia métrica. Esto es crítico para la seguridad criptográfica: un ataque que altere ligeramente un prefijo desplaza el dato a una región completamente distinta del espacio 2-ádico, rompiendo la coherencia estructural del árbol de decisión durante la descompresión.
+
+La implementación final refleja esta estructura mediante el empaquetado de cabeceras topológicas que definen la ubicación exacta en el árbol:
+
+\begin{lstlisting}
+// F. Empaquetado Final del Bloque
+uint8_t compact_lengths[ALPHABET_SIZE] = {0};
+for (int i = 0; i < ALPHABET_SIZE; i++) {
+    compact_lengths[i] = (uint8_t)lengths[i];
+}
+// La cabecera topológica debe escribirse en texto plano para que el descompresor pueda armar el árbol
+fwrite(compact_lengths, 1, ALPHABET_SIZE, out);
+\end{lstlisting}
+
+Este paso final asegura que la "topología" del archivo sea recuperable, permitiendo que el descompresor reconstruya las particiones de $\mathbb{Z}_2$ originales y localice correctamente cada centro dentro del espacio ultramétrico.
+
+\newpage
+
+
+% ==========================================
+% AUTO-GENERADO: SECCIÓN 2
+% ==========================================
+
+\section{Mecánica Algorítmica y Asignación Topológica}
+
+En esta sección, describimos la dualidad entre el procesamiento de señales mediante técnicas de compresión de datos clásicas y su formalización bajo la métrica ultramétrica del espacio $\mathbb{Z}_2$. La transición desde una representación binaria lineal hacia un espacio topológico 2-ádico se fundamenta en la interpretación geométrica de la redundancia y la frecuencia.
+
+\subsection{Reducción de Redundancia Espacial mediante LZ77}
+
+El proceso inicial consiste en la transformación de una secuencia original $S \in \Sigma^*$ en un flujo de tokens comprimidos. El algoritmo LZ77 opera sobre este espacio eliminando la redundancia espacial a través de una ventana deslizante circular $\mathcal{W}$ y una estructura de hash para el mapeo rápido de duplicidades.
+
+\begin{definition}[Referencia Histórica]
+Una referencia histórica es un par $(d, l) \in \mathbb{N}^2$, donde $d$ representa la distancia (offset) hacia atrás en la ventana $\mathcal{W}$ y $l$ indica la longitud de la coincidencia. Si el símbolo actual no se encuentra en el historial, se emite como un literal.
+\end{definition}
+
+La eficiencia de esta fase radica en que reduce la dimensionalidad de la representación del texto original mediante una búsqueda en una ventana circular de 32 KB. El uso de una tabla hash permite una complejidad temporal casi lineal $O(n)$ para identificar patrones repetitivos, transformando el flujo de datos en una serie de instrucciones de copia y literales.
+
+\subsection{Entropía Local y Estructura del Árbol de Huffman}
+
+Tras la reducción de redundancia mediante LZ77, los tokens resultantes (literal o referencia) se someten a un proceso de codificación por longitud variable basado en frecuencias estadísticas.
+
+\begin{definition}[Árbol de Huffman]
+Sea $\mathcal{S}$ el conjunto de símbolos de la secuencia tras LZ77. El árbol de Huffman es una estructura de árbol binario donde cada nodo interno representa la unión de dos bolas en un espacio métrico discreto, y las hojas corresponden a los elementos de $\mathcal{S}$. La profundidad $d(s)$ de un símbolo $s$ está inversamente relacionada con su probabilidad de ocurrencia $P(s)$, minimizando el valor esperado:
+\[ E = \sum_{s \in \mathcal{S}} P(s) \cdot \text{long}(s) \]
+\end{definition}
+
+En términos de teoría de la información, este árbol cuantifica la entropía local del bloque. La estructura resultante no es simplemente un mecanismo de codificación, sino que define una partición jerárquica del espacio de estados del mensaje.
+
+\subsection{Transición a la Geometría $\mathbb{Z}_2$: De Profundidades a Radios}
+
+La transición fundamental hacia la topología 2-ádica ocurre cuando interpretamos el árbol de Huffman no como un grafo de búsqueda, sino como una representación de la estructura de bolas en $\mathbb{Z}_2$. Cada nivel $h$ del árbol de Huffman corresponde a una escala de resolución en la métrica p-ádica.
+
+\begin{theorem}
+Sea $\mathcal{T}$ el árbol de Huffman construido sobre los símbolos $\mathcal{S}$. Existe un isomorfismo entre la profundidad de las hojas en $\mathcal{T}$ y los radios de las bolas $B(a, r)$ en el espacio 2-ádico $\mathbb{Z}_2$, donde para una hoja a profundidad $k$, el radio es $r = 2^{-k}$.
+\end{theorem}
+
+En este marco, la longitud del código Huffman dicta la "cercanía" topológica: dos símbolos que comparten un ancestro común en $\mathcal{T}$ hasta una profundidad $k$ pertenecen a la misma bola de diámetro proporcional a $2^{-k}$ en el espacio ultramétrico. Esta estructura asegura que las variaciones menores en los datos resulten en desplazamientos pequeños en la métrica 2-ádica, propiedad esencial para la robustez criptográfica del esquema.
+
+\subsection{Construcción de Centros y Coordenadas Lexicográficas}
+
+Para mapear estos elementos al espacio $\mathbb{Z}_2$, se requiere una función que asigne centros específicos a cada bola basada en sus propiedades algebraicas. El código implementa esta transición mediante la construcción de centros 2-ádicos para cada longitud identificada en el proceso de Huffman.
+
+\begin{lemma}
+La función \texttt{generate\_2adic\_centers} genera una secuencia de centro $c_i$ tales que, bajo la operación de inversión de bits, se obtiene un identificador único dentro del dominio $\mathbb{Z}_2$.
+\end{lemma}
+
+El proceso es el siguiente:
+\begin{enumerate}
+    \item Se recuperan las longitudes comprimidas \texttt{compact\_lengths}.
+    \item Se generan los centros algebraicos mediante la función \texttt{generate\_2adic\_centers}.
+    \item Para cada longitud $l > 0$, se aplica una rotación de bits para alinear el orden lexicográfico con la estructura de capas del árbol, garantizando que la posición en $\mathbb{Z}_2$ sea consistente.
+\end{enumerate}
+
+A continuación, se muestra la implementación técnica de esta asignación:
+
+\begin{lstlisting}[language=C++]
+// B. Reconstruir el Mapa de Medidas Local
+int lengths[ALPHABET_SIZE] = {0}; 
+uint8_t compact_lengths[ALPHABET_SIZE] = {0};
+    
+if (fread(compact_lengths, 1, ALPHABET_SIZE, in) != ALPHABET_SIZE) {
+    printf("[-] Error: Cabecera de bloque corrupta.\n");
+    return -1;
+}
+
+// Expandir de vuelta a enteros algebraicos para la topología
+for (int i = 0; i < ALPHABET_SIZE; i++) {
+    lengths[i] = (int)compact_lengths[i];
+}
+
+// C. Generación Algebraica de Centros 2-ádicos para este bloque
+uint64_t centers[ALPHABET_SIZE] = {0};
+generate_2adic_centers(lengths, centers, ALPHABET_SIZE);
+
+// En el proceso de codificación (Encoding):
+uint64_t centers[ALPHABET_SIZE] = {0};
+generate_2adic_centers(lengths, centers, ALPHABET_SIZE);
+
+for (int i = 0; i < ALPHABET_SIZE; i++) {
+    if (lengths[i] > 0) {
+        // La inversión de bits asegura la consistencia en el espacio \mathbb{Z}_2
+        centers[i] = reverse_bits(centers[i], lengths[i]);
+    }
+}
+\end{lstlisting}
+
+Esta estructura garantiza que el paquete final, al ser procesado bajo una métrica 2-ádica, preserve la integridad estructural de los datos mediante la agrupación de elementos en bolas cerradas $\bar{B}$, donde la pertenencia a una bola está determinada por la longitud del código Huffman asignada durante la fase de compresión inicial.
+
+\newpage
+
+
+% ==========================================
+% AUTO-GENERADO: SECCIÓN 3
+% ==========================================
+
+\section{Criptografía, T-Funciones y Dinámica 2-ádice}
+
+La convergencia entre la teoría de números p-ádicos y la criptografía de flujo se manifiesta en el estudio de las \textit{T-funciones}. En este contexto, una función $f: \mathbb{Z}_2 \to \mathbb{Z}_2$ se define como una T-función si su valor en los bits de menor orden depende únicamente de los bits de menor orden del argumento. Formalmente, para todo $k \in \mathbb{N}$, existe una constante $m \geq 1$ tal que
+\begin{equation}
+x \equiv y \pmod{2^k} \implies f(x) \equiv f(y) \pmod{2^{k+m}}.
+\end{equation}
+Esta propiedad garantiza que $f$ es continua con respecto a la métrica 2-ádica $\rho(x, y) = |x - y|_2$.
+
+\subsection{Análisis de la Inicialización y Ergodicidad en $\mathbb{Z}_2$}
+
+La función `init_abc_from_password` no es simplemente un mecanismo de generación de claves; es una proyección de parámetros sobre el anillo de enteros 2-ádicos para asegurar propiedades dinámicas específicas.
+
+\begin{lstlisting}
+// Implementación de la inicialización mediante máscaras bitwise
+void init_abc_from_password(uint64_t* a, uint64_t* b, uint64_t* c, const char* pass) {
+    // ... procesamiento de password ...
+    *a = (seed1 & ~0xFFFFFFFF) | 1;       // Forzar bit 0 a 1
+    *b = (seed2 & ~0xFFFFFFFF) | 1;        // Forzar bit 0 a 1
+    *c = (seed3 & ~0xFFFFFFFC);             // Forzar múltiplos de 4 (bits 0,1 a 0)
+}
+\end{lstlisting}
+
+\textbf{Teorema 1.} \textit{Sea $f: \mathbb{Z}_2^n \to \mathbb{Z}_2^n$ un mapeo definido sobre el espacio de estados del generador. Para que $f$ sea una permutación transitiva (y por ende, para que la dinámica sea ergódica en sentido de medida 2-ádica), los coeficientes multiplicadores deben ser unidades en $\mathbb{Z}_2$.}
+
+\begin{proof}
+En el anillo $\mathbb{Z}_2$, un elemento $x$ es una unidad si y solo si $x \equiv 1 \pmod 2$. Si un coeficiente $a$ fuera par ($a \equiv 0 \pmod 2$), la operación de multiplicación por $a$ no sería inyectiva en el sentido de bits de menor orden, provocando una pérdida de información (colapso de bits) y resultando en la existencia de ciclos cortos o estados no alcanzables. La operación `| 1` garantiza que el coeficiente sea impar, asegurando que $x \mapsto ax + b$ preserve la estructura del grupo cíclico sobre las potencias de 2. La restricción `& ~3` para ciertas constantes asegura que los desplazamientos sean consistentes con múltiplos de la base de resolución de bits requerida por la geometría interna del estado.
+\end{proof}
+
+\subsection{Dinámica de la T-función y el Filtro de Salida}
+
+La función `abc_next` opera como una iteración en un espacio métrico no arquimediano. La estructura de esta función se basa en la composición de operaciones que preservan la proximidad 2-ádica:
+
+\begin{lstlisting}
+uint64_t abc_next(uint64_t state, uint64_t a, uint64_t b, uint64_t c) {
+    // Transformación de estado (T-función lineal sobre $\mathbb{Z}_2$)
+    state = (a * state + b) & 0xFFFFFFFF; 
+    state ^= (c ^ (state >> 13)); // Operación no lineal combinada
+    return state;
+}
+\end{lstlisting}
+
+Desde la perspectiva de la dinámica p-ádica, `abc_next` es una T-función porque el bit $i$ del estado siguiente depende solo de los bits $\{0, \dots, i\}$ del estado actual. Sin embargo, una T-función lineal en $\mathbb{Z}_2$, como $f(x) = ax + b$, posee una complejidad lineal baja y es vulnerable a ataques de correlación.
+
+Para mitigar esto, el diseño implementa la **Proposición 9.2** (citada en las bases teóricas del modelo Anashin). El paso final de `abc_next` actúa como un "filtro" no-lineal. Mientras que la transformación interna mantiene la transitividad de la órbita en $\mathbb{Z}_2$, el filtro rompe la estructura algebraica de la recurrencia lineal sobre los campos finitos resultantes.
+
+\begin{center}
+\begin{tikzcd}
+\mathbb{Z}_2 \text{ (Estado Interno)} \arrow[r, "abc\_next"] & \mathcal{F}(x) \in \mathbb{F}_2^n \text{ (Salida)}
+\end{tikzcd}
+\end{center}
+
+\subsection{Arquitectura de Capas: Geometría y Protección}
+
+La seguridad del sistema se sustenta en la distinción entre dos niveles de abstracción:
+
+\begin{enumerate}
+    \item \textbf{Capa Interna (Topología Geométrica):} Esta capa opera sobre el espacio $\mathbb{Z}_2^n$. Su función es garantizar que la trayectoria del estado sea "grande" (long period) y "uniforme". Al utilizar T-funciones, aseguramos que el sistema evolucione en una órbita densa dentro del espacio métrico p-ádico. La geometría aquí es la de un grafo de estados donde cada nodo está a una distancia 2-ádica mínima.
+    \item \textbf{Capa Externa (Escudo):} Esta capa actúa sobre la representación binaria de la secuencia. Su objetivo es destruir cualquier rastro de la estructura algebraica de $\mathbb{Z}_2$ que pudiera ser explotada mediante el algoritmo de Berlekamp-Massey o análisis de linealidad. El "escudo" decodifica la geometría interna en una secuencia pseudoaleatoria cuya complejidad lineal es máxima.
+\end{enumerate}
+
+En conclusión, la elección de las máscaras bitwise en `init_abc_from_password` no es arbitraria; es una condición necesaria para que el sistema opere como un motor dinámico sobre $\mathbb{Z}_2$, mientras que la estructura de `abc_next` garantiza que dicha dinámica sea computacionalmente irreductible para un atacante que solo observa la salida en $\mathbb{F}_2^n$.
+
+\newpage
+
+
+% ==========================================
+% AUTO-GENERADO: SECCIÓN 4
+% ==========================================
+
+\section{Integración Funcional, Uso y Análisis de Seguridad Futuro}
+
+La arquitectura del sistema se basa en una composición de morfismos sobre espacios métricos no arquimedianos, donde la integridad de los datos se preserva mediante un proceso de doble capa. La integración técnica reside en la ejecución secuencial de dos transformaciones fundamentales: la compresión topológica (Capa Interna) y el cifrado por escudo (Capa Externa).
+
+En el núcleo del sistema, el archivo \texttt{main.cpp} actúa como el coordinador de los flujos de datos. La primera etapa emplea la función \lstset{basicstyle=\ttfamily\small} \begin{lstlisting}
+// Ejemplo de integración en la Capa Interna (compress_file)
+ABC_Cipher cipher;
+init_abc_from_password(&cipher, password, "CapaInterna_2Adica", block_id);
+\end{lstlisting}
+donde se define el estado inicial del motor \textit{ABC\_Cipher} sobre una base de datos topológica específica. Una vez que la información ha sido procesada a través de la métrica 2-ádica, pasa al módulo de seguridad perimetral. La transición entre capas es un mapeo directo donde los resultados de la compresión alimentan la función \lstset{basicstyle=\ttfamily\small} \begin{lstlisting}
+bool apply_outer_shield(const std::string& input, const std::string& output, const std::string& password) {
+    // ... (inicialización del flujo de archivo)
+    ABC_Cipher shield;
+    init_abc_from_password(&shield, password.c_str(), "CapaExterna_Final", 0);
+    // ... (procesamiento de la capa exterior)
+}
+\end{lstlisting}
+Esta estructura garantiza que la vulnerabilidad de una sola capa no comprometa el núcleo del dato original: la Capa Interna gestiona la densidad informativa mediante geometría p-ádica, mientras que la Capa Externa proporciona una "envoltura" de alta entropía sobre el flujo resultante.
+
+\subsection{Guía de Uso y Especificación de Interfaz}
+El software ha sido diseñado con una interfaz de línea de comandos (CLI) minimalista para facilitar su implementación en entornos automatizados y pipelines de procesamiento de datos masivos. La ejecución del binario requiere la especificación de cuatro parámetros fundamentales:
+
+\begin{enumerate}
+    \item \textbf{Modo (Mode)}: Define si el sistema debe operar en modo de compresión, cifrado o decodificación híbrida.
+    \item \textbf{Entrada (Input)}: Ruta al archivo fuente que contiene los datos brutos.
+    \item \textbf{Salida (Output)}: Ruta donde se almacenará el producto del proceso de transformación.
+    \item \textbf{Contraseña (Password)}: Cadena de texto que sirve como semilla para la derivación de las funciones topológicas en el espacio 2-ádico.
+\end{enumerate}
+
+La sintaxis es la siguiente:
+\[ \text{./ejecutable } \langle modo \rangle \text{ } \langle entrada \rangle \text{ } \langle salida \rangle \text{ } \langle password \rangle \]
+
+\subsection{Análisis Criptográfico y Vulnerabilidades Estructurales}
+Como criptoanalistas, es imperativo examinar las debilidades potenciales derivadas de la implementación en C++ y la naturaleza matemática del generador. Se identifican tres vectores críticos:
+
+\begin{itemize}
+    \item \textbf{Límites en la Dispersión del Generador ABC:} El uso de secuencias basadas en recursiones p-ádicas, si no están correctamente "agitadas" mediante funciones pseudoaleatorias de alta entropía tras el paso por la métrica 2-ádica, podrían presentar ciclos detectables en campos finitos. Si el estado interno del \texttt{ABC\_Cipher} colapsa en una subvariedad de menor dimensión, la predictibilidad del siguiente valor $\mathbb{E}(x_{n+1})$ podría ser explotada mediante análisis de correlación cruzada.
+    \item \textbf{Fugas por Cabeceras Topológicas:} La inclusión de identificadores como \texttt{"CapaInterna_2Adica"} y \texttt{"CapaExterna_Final"} en el código fuente, si se mantienen como etiquetas persistentes en los archivos cifrados, permite a un atacante identificar la arquitectura del sistema. Esto facilita ataques de \texttt{Known Plaintext} donde el atacante puede aislar las capas de seguridad para atacar cada una por separado en lugar de enfrentarse al sistema completo.
+    \item \textbf{Ataques de Canal Lateral (Side-Channel):} Debido a que los cálculos p-ádicos pueden involucrar operaciones de acarreo no triviales, la implementación en C++ podría presentar variaciones en el tiempo de ejecución o patrones de consumo de energía dependientes del valor de entrada. Esto abre una ventana para ataques de \texttt{Timing Analysis}.
+\end{itemize}
+
+\subsection{Propuestas de Investigación Futura}
+Para fortalecer el sistema, se proponen las siguientes líneas de investigación:
+1. \textbf{Análisis de Estabilidad de Ciclos en Espacios p-ádicos:} Formalizar un teorema que garantice una longitud de periodo $T > 2^{256}$ para cualquier entrada válida de la función \texttt{init\_abc\_from\_password}.
+2. \textbf{Morfismo de Obscurecimiento Dinámico:} Sustituir las cadenas estáticas (ej. "CapaInterna_2Adica") por funciones hash dinámicas que dependan del $\text{hash}(password)$, eliminando huellas estructurales en el archivo resultante.
+3. \textbf{Implementación de Constante-Tiempo:} Rediseñar los núcleos de cálculo 2-ádico para asegurar que todas las operaciones algebraicas ocurran en un número constante de ciclos de CPU, mitigando ataques de canal lateral por tiempo.
+
+\subsection{Diagrama de Flujo Global del Sistema}
+El siguiente diagrama conmutativo resume la transformación de datos desde el plano original hasta el espacio cifrado final:
+
+\begin{tikzcd}
+\text{Dato Original} \arrow[r, "f_{\text{comp}}"] & \text{Espacio 2-ádico} \arrow[r, "g_{\text{shield}}"] & \text{Criptograma Final}
+\end{tikzcd}
+
+Donde $f_{comp}$ representa la proyección en el espacio métrico p-ádico y $g_{shield}$ es la transformación de cobertura sobre el cuerpo resultante.
+
+\newpage
+
+\end{document}

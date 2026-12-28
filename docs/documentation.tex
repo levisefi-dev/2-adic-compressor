@@ -1,0 +1,248 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{tikz}
+\usepackage{geometry}
+\geometry{left=2.5cm, right=2.5cm, top=3cm, bottom=3cm}
+
+% Paquetes para diagramas
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, backgrounds, babel, decorations.pathreplacing}
+\newtheorem{definition}{Definición}
+\title{\textbf{Compresor Topológico 2-Ádico}\\
+\large Arquitectura Algorítmica y Embebimiento Geométrico}
+\author{Levia Sefira Mendieta Noguez}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Fundamentos Topológicos y Representación 2-ádica}
+Me gustaría comenzar por recordar la útilidad de los códigos libres de prefijos y en particular en la idea de los códigos de Huffman.
+\begin{definition}
+    Sea $S$ un alfabeto de origen (los símbolos a comprimir) y sea $\Sigma$ el alfabeto del código. Denotamos como $\Sigma^*$ al conjunto de todas las cadenas finitas formadas por elementos de $\Sigma$.Un código es una función inyectiva $C: S \to \Sigma^*$.Decimos que $C$ es un código libre de prefijos si para cualquier par de símbolos $x, y \in S$ con $x \neq y$, no existe ninguna cadena $w \in \Sigma^*$ tal que:$$C(x) \cdot w = C(y)$$
+    donde el operador $\cdot$ denota la concatenación de cadenas.
+\end{definition}
+\begin{definition}
+    Sea $S = \{s_1, s_2, \dots, s_n\}$ un conjunto de símbolos y sea $P = \{p_1, p_2, \dots, p_n\}$ su respectiva distribución de probabilidad empírica (o pesos de frecuencia), donde $p_i > 0$ y $\sum_{i=1}^{n} p_i = 1$.La longitud esperada (o costo) de un código libre de prefijos $C$ sobre la distribución $P$ está dada por:$$L(C) = \sum_{i=1}^{n} p_i \vert{}C(s_i)\vert{}$$
+    donde $\vert{}C(s_i)\vert{}$ es la longitud en bits de la palabra de código asignada al símbolo $s_i$.Un código de Huffman se define como el código libre de prefijos $C_{\text{opt}}: S \to \{0, 1\}^*$ que minimiza la longitud esperada $L(C)$ sobre todos los códigos libres de prefijos posibles para la distribución $P$.
+\end{definition}
+Es bien sabido que el código de Huffman crea códigos libres de prefijos. Veamos un ejemplo:
+
+\subsection{Paso 1: El Enfoque Clásico de Huffman y la Construcción del Árbol}
+
+Para ilustrar el mecanismo, consideremos un alfabeto fuente de cuatro símbolos $S = \{A, B, C, D\}$ con una distribución de frecuencias empíricas sesgada, donde el símbolo $A$ es altamente redundante:
+\[ P(A) = 0.50, \quad P(B) = 0.25, \quad P(C) = 0.125, \quad P(D) = 0.125 \]
+
+El método clásico de Huffman opera de manera codiciosa e inductiva a través de un Min-Heap:
+\begin{enumerate}
+    \item Se seleccionan los dos símbolos con menor peso, $C$ y $D$, y se fusionan en un nodo interno $CD$ con una frecuencia combinada de $0.125 + 0.125 = 0.25$.
+    \item El subárbol $CD$ compite nuevamente en el heap. Los siguientes dos elementos mínimos son $B$ y el nodo $CD$, fusionándose en un nodo padre $BCD$ con un peso de $0.25 + 0.25 = 0.50$.
+    \item Finalmente, se une el símbolo $A$ con el nodo $BCD$, alcanzando la raíz del árbol con el peso total de $1.00$.
+\end{enumerate}
+
+Al asignar de manera estándar el bit \texttt{0} a las ramas izquierdas y el bit \texttt{1} a las ramas derechas, el recorrido desde la raíz hasta las hojas genera el siguiente conjunto de palabras binarias clásicas:
+\[ C_{\text{clásico}}(A) = \texttt{0}, \quad C_{\text{clásico}}(B) = \texttt{10}, \quad C_{\text{clásico}}(C) = \texttt{110}, \quad C_{\text{clásico}}(D) = \texttt{111} \]
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    level 1/.style={sibling distance=5cm, level distance=1.5cm},
+    level 2/.style={sibling distance=3cm, level distance=1.5cm},
+    level 3/.style={sibling distance=2cm, level distance=1.5cm},
+    % Estilos para diferenciar nodos internos de las hojas
+    interno/.style={circle, draw, minimum size=1cm, inner sep=2pt, font=\small},
+    hoja/.style={rectangle, draw, rounded corners, minimum size=0.8cm, inner sep=4pt, fill=gray!10, font=\small\bfseries},
+    % Estilos de aristas y etiquetas
+    edge from parent/.style={draw, thick},
+    etiqueta/.style={draw=none, fill=none, font=\footnotesize, text=blue!80!black}
+]
+
+% Raíz del árbol
+\node[interno] {1.00}
+    child { node[hoja] {A (0.50)} 
+        edge from parent node[left, etiqueta, xshift=-0.1cm] {0} 
+    }
+    child { node[interno] {0.50}
+        child { node[hoja] {B (0.25)} 
+            edge from parent node[left, etiqueta, xshift=-0.1cm] {0} 
+        }
+        child { node[interno] {0.25}
+            child { node[hoja] {C (0.125)} 
+                edge from parent node[left, etiqueta, xshift=-0.1cm] {0} 
+            }
+            child { node[hoja] {D (0.125)} 
+                edge from parent node[right, etiqueta, xshift=0.1cm] {1} 
+            }
+            edge from parent node[right, etiqueta, xshift=0.1cm] {1}
+        }
+        edge from parent node[right, etiqueta, xshift=0.1cm] {1}
+    };
+\end{tikzpicture}
+\caption{Construcción inductiva del árbol de Huffman para el alfabeto $S = \{A, B, C, D\}$. Las ramas izquierdas representan el bit 0 y las derechas el bit 1.}
+\label{fig:huffman_clasico}
+\end{figure}
+
+Este resultado exhibe con claridad la naturaleza libre de prefijos: ninguna cadena es el inicio de otra, lo que permite al decodificador saber exactamente cuándo termina un símbolo sin usar delimitadores.
+
+\subsection{Transición a la Implementación: De Probabilidades a Topología Discreta}
+
+Mientras que el ejemplo anterior asume distribuciones de probabilidad $P(x)$ dadas \textit{a priori}, el motor de compresión real debe inferir la topología geométrica de manera dinámica para cada bloque de memoria particionado. Esta transición del modelo estocástico continuo a la construcción discreta de las bolas ultramétricas se ejecuta en tres etapas fundamentales dentro del código:
+
+\begin{enumerate}
+    \item \textbf{Inferencia de la Medida Empírica (Conteo Local):}
+    Dado que el espacio de datos es heterogéneo, el algoritmo no asume una distribución global. En su lugar, tras aplicar el filtro geométrico LZ77 en la ventana local, se realiza un barrido lineal contabilizando la frecuencia absoluta $f_i$ de cada símbolo (literales o desplazamientos). La probabilidad teórica de la Definición 2 es aproximada por la medida empírica $P(s_i) \approx \frac{f_i}{N}$, donde $N$ es la suma total de tokens en el bloque.
+
+    \item \textbf{Regularización del Espacio (Aplanamiento):}
+    En la teoría, una probabilidad cercana a cero, $P(x) \to 0$, genera una longitud de código $l \to \infty$. En el hardware, un árbol excesivamente degenerado produciría longitudes que desbordarían los registros de 64 bits del sistema (\texttt{uint64\_t}). Para prevenir esta divergencia topológica, el algoritmo aplica una estabilización aditiva (sumando un valor constante de $50$ a cada frecuencia no nula, similar a un suavizado de Laplace). Geométricamente, esto impone un límite estricto al decrecimiento de los radios ultramétricos, acotando la profundidad máxima permitida para cualquier bola en $\mathbb{Z}_2$.
+
+    \item \textbf{Cálculo Topológico de las Longitudes (Valuaciones):}
+    Una vez estabilizadas las frecuencias y construido el árbol binario óptimo mediante el Min-Heap, la longitud $l$ de cada símbolo no se calcula mediante el límite analítico de la entropía de Shannon ($l \approx -\log_2 P(s_i)$).
+\end{enumerate}
+
+\subsection{Paso 2: La Reinterpretación Geométrica y el Embebimiento 2-ádico}
+
+El puente conceptual hacia los números 2-ádicos ocurre al cambiar la forma en que leemos la secuencia binaria. En la teoría de la información clásica, un flujo de bits se interpreta secuencialmente de izquierda a derecha como un recorrido jerárquico descendente en el árbol. En nuestro motor de compresión, en cambio, cada bit extraído del flujo se interpreta como el bit menos significativo (LSB) en el desarrollo de un entero 2-ádico:
+\[ c = \sum_{i=0}^{l-1} b_i 2^i \]
+
+Bajo esta lente, el árbol binario deja de ser un mero grafo de decisión y se convierte en un operador que particiona el espacio métrico $\mathbb{Z}_2$ en regiones geométricas rígidas (bolas cerradas). Si mapeamos las longitudes de código $l$ obtenidas en la fase clásica como el radio ultramétrico de convergencia ($2^{-l}$), la traducción algebraica se desglosa símbolo por símbolo:
+
+\begin{itemize}
+    \item \textbf{Símbolo A:} Su código tiene longitud $l=1$ y bit \texttt{0}. Su centro algebraico es $c = 0 \cdot 2^0 = 0$. En $\mathbb{Z}_2$, esto define la bola abierta y cerrada $B_{2^{-1}}(0) = 0 + 2\mathbb{Z}_2$, que contiene a todos los enteros 2-ádicos pares.
+    \item \textbf{Símbolo B:} Su código tiene longitud $l=2$ con bits \texttt{1} y \texttt{0} (leídos como $2^0$ y $2^1$ respectivamente). Su centro es $c = 1 \cdot 2^0 + 0 \cdot 2^1 = 1$. Define la bola $B_{2^{-2}}(1) = 1 + 4\mathbb{Z}_2$, correspondiente a los números congruentes con $1 \pmod 4$.
+    \item \textbf{Símbolo C:} Longitud $l=3$, bits \texttt{1}, \texttt{1}, \texttt{0}. Su centro algebraico es $c = 1 \cdot 2^0 + 1 \cdot 2^1 + 0 \cdot 2^2 = 3$. La bola asignada es $B_{2^{-3}}(3) = 3 + 8\mathbb{Z}_2$.
+    \item \textbf{Símbolo D:} Longitud $l=3$, bits \texttt{1}, \texttt{1}, \texttt{1}. Su centro algebraico es $c = 1 \cdot 2^0 + 1 \cdot 2^1 + 1 \cdot 2^2 = 7$. La bola asignada es $B_{2^{-3}}(7) = 7 + 8\mathbb{Z}_2$.
+\end{itemize}
+
+Al desagregar el proceso de esta manera, la condición de prefijo libre de Huffman cobra un significado topológico profundo. En un espacio ultramétrico, dos bolas intersecan si y solo si una está estrictamente contenida en la otra; en caso contrario, son mutuamente disjuntas. 
+
+Puesto que la estructura del árbol clásico garantiza que ningún nodo hoja sea ancestro de otro, su embebimiento en $\mathbb{Z}_2$ asegura algebraicamente la disyunción estricta de las familias de congruencias modulares asociadas. A modo de ejemplo, la clase residual representada por $1 + 4\mathbb{Z}_2$ es intrínsecamente disjunta del ideal $0 + 2\mathbb{Z}_2$. Consecuentemente, la longitud del código binario se identifica de manera natural con la valuación 2-ádica subyacente. Desde una perspectiva computacional, esta valuación se extrae de la topología discreta del grafo mediante un recorrido en profundidad (\textit{Depth-First Search}), el cual asigna a cada símbolo una longitud exacta $l$ correspondiente a la profundidad de su nodo hoja. Es precisamente este parámetro entero el que define el radio ultramétrico $2^{-l}$ y rige el desplazamiento algebraico necesario para la construcción explícita de los centros de las bolas.
+
+\section{Estructuras de Datos y Componentes Estáticos}
+% Aquí introduces los "ladrillos" del código antes de encender el motor.
+Para materializar este espacio ultramétrico y optimizar la manipulación de datos a nivel de hardware, el motor se apoya en las siguientes estructuras fundamentales:
+
+\subsection{Gestión de Flujos de Bits: \texttt{BitWriter} y \texttt{BitReader}}
+La estructura \texttt{BitWriter} está diseñada para gestionar la serialización a nivel de bits en el buffer de memoria. Permite romper la barrera de alineación de bytes del hardware al empaquetar códigos de longitud arbitraria mediante máscaras y desplazamientos de bits (\textit{bitwise shifts}). 
+% Aquí puedes incluir un pequeño bloque descriptivo o pseudocódigo.
+
+\subsection{El Diccionario Histórico: \texttt{LZ77Dict}}
+Implementa una tabla hash combinada con una lista enlazada interna que modela la vecindad temporal de datos dentro de una ventana circular de tamaño $W = 2^{15}$ bytes. Esta estructura permite indexar rápidamente cadenas pasadas para identificar los vectores de coincidencia.
+
+\subsection{Representación de Tokens: \texttt{LZ77Token}}
+Define la estructura dual del alfabeto intermedio. Un token actúa como un punto aislado (literal puro) o como un par distancia-longitud que referencia al historial.
+
+\subsection{Topología del Árbol: \texttt{HuffNode}}
+Modela la estructura de nodos internos y hojas necesaria para calcular la distribución de frecuencias local y determinar las longitudes de los códigos que definirán el radio de las bolas ultramétricas en el bloque.
+
+\section{Arquitectura y Flujo Dinámico del Motor de Compresión}
+El motor de compresión opera mediante un orquestador dinámico que procesa el flujo de datos particionándolo en bloques contiguos (limitados por el tamaño de la ventana $W = 32$ KB). La arquitectura del algoritmo intercala un análisis combinatorio con una cuantización topológica, ejecutando los siguientes pasos secuenciales para cada partición:
+
+\begin{enumerate}
+    \item \textbf{Filtrado Geométrico (LZ77):} El espacio de datos crudos es escaneado secuencialmente. Apoyándose en una tabla \textit{hash} y una lista enlazada histórica, el motor identifica redundancias locales y transforma las secuencias repetidas en \textit{tokens} (clasificados topológicamente como literales puros o como un par (una distancia, una longitud).
+    
+    \item \textbf{Cálculo de Valuaciones 2-ádicas:} A partir de la medida empírica de los \textit{tokens} emitidos, se construye el árbol de Huffman regularizado. Mediante un recorrido en profundidad (\textit{Depth-First Search}), el algoritmo extrae la longitud $l$ asignada a cada símbolo, la cual fungirá como su valuación $v_2$.
+    
+    \item \textbf{Generación de Centros Algebraicos:} Agrupando los símbolos por su valuación ascendente, el algoritmo asigna centros base $c \in \mathbb{Z}$ mediante desplazamientos aritméticos (\textit{bit-shifts}), garantizando la disyunción de las bolas.
+    
+    \item \textbf{Alineación de Simetría Direccional (\texttt{reverse\_bits}):} Esta fase constituye el acoplamiento crítico entre la geometría pura y el silicio. El generador algebraico anterior produce centros cuyos prefijos topológicos (las ramas más cercanas a la raíz del árbol) residen en los bits más significativos. Sin embargo, para maximizar el rendimiento, las estructuras \texttt{BitWriter} y \texttt{BitReader} operan inyectando y extrayendo información comenzando rígidamente por el bit menos significativo (LSB). Para resolver esta divergencia direccional, se aplica una involución bit a bit (\texttt{reverse\_bits}) sobre un ancho exacto de $l$ bits. Esta reflexión asegura que la raíz del árbol algebraico (el coeficiente $2^0$) coincida con el primer impulso físico que el hardware procesará.
+    
+    \begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        bitbox/.style={draw, rectangle, minimum width=1.2cm, minimum height=0.8cm, font=\ttfamily},
+        labeltext/.style={font=\small\sffamily, align=right},
+        node distance=0.2cm
+    ]
+
+    % Etiquetas de la izquierda
+    \node[labeltext, text width=3.5cm] (lbl1) at (-2, 1.5) {Centro Topológico\\(Generador Algebraico):};
+    \node[labeltext, text width=3.5cm] (lbl2) at (-2, -1.5) {Alineación Hardware\\(\texttt{BitWriter} LSB):};
+
+    % Bits originales (Top)
+    \node[bitbox, fill=blue!10] (b2) at (1.5, 1.5) {$b_2$};
+    \node[bitbox, fill=blue!10, right=of b2] (b1) {$b_1$};
+    \node[bitbox, fill=blue!10, right=of b1] (b0) {$b_0$};
+
+    \node[above=0.1cm of b2, font=\footnotesize] {Raíz del árbol};
+    \node[above=0.1cm of b0, font=\footnotesize] {Hoja ($l$)};
+
+    % Bits invertidos (Bottom)
+    \node[bitbox, fill=red!10] (r0) at (1.5, -1.5) {$b_0$};
+    \node[bitbox, fill=red!10, right=of r0] (r1) {$b_1$};
+    \node[bitbox, fill=red!10, right=of r1] (r2) {$b_2$};
+
+    \node[below=0.1cm of r0, font=\footnotesize] {Primer pulso físico};
+
+    % Flechas cruzadas de involución
+    \draw[->, thick, shorten >=2pt, shorten <=2pt] (b2.south) -- (r2.north);
+    \draw[->, thick, shorten >=2pt, shorten <=2pt] (b1.south) -- (r1.north) node[midway, fill=white, font=\footnotesize\ttfamily, inner sep=2pt] {reverse\_bits(c, l)};
+    \draw[->, thick, shorten >=2pt, shorten <=2pt] (b0.south) -- (r0.north);
+
+    \end{tikzpicture}
+    \caption{Involución bit a bit para un símbolo de longitud $l=3$. La operación refleja el orden del código para alinear la raíz de la geometría 2-ádica con el bit menos significativo (LSB) que el hardware procesa de manera inicial.}
+    \label{fig:reverse_bits}
+    \end{figure}
+
+    \item \textbf{Empaquetado y Volcado:} El motor serializa el bloque emitiendo una cabecera compacta con el mapa de medidas locales (las longitudes de todo el alfabeto), seguido de la secuencia de centros 2-ádicos ya alineados. El ciclo culmina forzando la emisión del centro reservado \texttt{END\_OF\_BLOCK}, lo que instruye al decodificador a reiniciar su métrica local para el siguiente bloque.
+    
+    \begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rectangle, minimum height=1.4cm, font=\small\sffamily, align=center},
+        outer/.style={inner sep=0pt}
+    ]
+
+    % Nodos alineados contiguamente
+    \node[box, fill=gray!20, minimum width=3.5cm] (header) at (0,0) {\textbf{Cabecera Local}\\(Mapa de Longitudes)};
+    \node[box, fill=blue!10, minimum width=5.5cm, anchor=west] (tokens) at (header.east) {\textbf{Flujo de Tokens}\\(Centros 2-ádicos + Distancias LZ77)};
+    \node[box, fill=red!20, minimum width=3cm, anchor=west] (eof) at (tokens.east) {\texttt{END\_OF\_BLOCK}};
+    \node[box, draw=none, minimum width=1cm, anchor=west] (next) at (eof.east) {\Large \dots};
+
+    % Descripciones inferiores
+    \draw[->, thick] (header.south) -- ++(0,-0.6) node[below, text width=3.5cm, align=center, font=\footnotesize] {Arreglo de bytes indicando la valuación $v_2$ de cada símbolo en el alfabeto.};
+
+    \draw[->, thick] (tokens.south) -- ++(0,-0.6) node[below, text width=5cm, align=center, font=\footnotesize] {Secuencia empaquetada a nivel de bits conteniendo las traslaciones geométricas.};
+
+    \draw[->, thick] (eof.south) -- ++(0,-0.6) node[below, text width=3cm, align=center, font=\footnotesize] {Frontera topológica. Fuerza el cierre y reinicio para el siguiente bloque.};
+
+    \end{tikzpicture}
+    \caption{Estructura de empaquetado final de una partición. El decodificador extrae primero la topología completa (la cabecera) para poder reconstruir el árbol algebraico subyacente y navegar por el flujo de tokens hasta encontrar la señal explícita de cierre.}
+    \label{fig:empaquetado}
+    \end{figure}
+\end{enumerate}
+
+\section{El Inverso del Morfismo: Arquitectura del Decodificador}
+
+El proceso de descompresión actúa como el morfismo inverso estricto de la transformación descrita anteriormente. Dado que el orquestador de compresión particiona el flujo en bloques independientes con geometría local, el decodificador opera de forma paralela y simétrica, reconstruyendo el espacio topológico partición por partición antes de expandir los datos.
+
+\subsection{Identificación de Puntos en $\mathbb{Z}_2$: La función \texttt{decode\_symbol}}
+
+A diferencia de las implementaciones clásicas, que decodifican el flujo binario navegando un árbol en memoria mediante punteros hijo-padre, el motor 2-ádico resuelve la identificación del símbolo como un problema de pertenencia topológica en $\mathbb{Z}_2$. 
+
+La función \texttt{decode\_symbol} actúa como un escáner algebraico continuo. A medida que extrae bits del flujo (comenzando rígidamente por el LSB), va construyendo un entero $x \in \mathbb{Z}$ mediante un acumulador aritmético:
+\[ x_l = \sum_{j=0}^{l-1} b_j 2^j \]
+donde $l$ es la cantidad de bits extraídos (la profundidad actual). En cada iteración, el algoritmo verifica si la variable $x_l$ coincide con alguno de los centros reflejados $c_i$ que poseen exactamente una longitud $l_i = l$. 
+
+Gracias a la propiedad de disyunción estricta heredada del código libre de prefijos, las bolas topológicas no se intersecan. Por ende, el primer instante en que se satisface la igualdad $x_l = c_i$ garantiza que el flujo pertenece unívocamente a la bola ultramétrica del símbolo $s_i$. Esta aproximación elimina por completo la necesidad de asignar estructuras de árbol recursivas en el heap durante la decodificación, reduciendo el proceso a un emparejamiento directo de proyecciones módulo $2^l$.
+
+\subsection{Flujo Dinámico de Expansión}
+
+El ciclo de vida de un bloque en el descompresor se divide en cuatro fases secuenciales:
+
+\begin{enumerate}
+    \item \textbf{Recuperación de la Métrica Local:} El bloque inicia leyendo un bit de control topológico (para determinar si es la partición final) y posteriormente extrae el arreglo \texttt{compact\_lengths} (512 bytes). Este mapa contiene la valuación exacta $v_2$ (longitud) de todo el alfabeto para la vecindad actual.
+    
+    \item \textbf{Regeneración del Espacio Algebraico:} Utilizando exclusivamente el arreglo de longitudes extraído, el decodificador invoca el generador \texttt{generate\_2adic\_centers}, seguido de la involución \texttt{reverse\_bits}. Gracias al determinismo matemático del generador, esto reconstruye exactamente los mismos centros que el compresor utilizó, sincronizando la geometría de ambos extremos sin necesidad de transmitir los códigos explícitos en el archivo.
+    
+    \item \textbf{Mapeo Inverso y Expansión (LZ77):} El orquestador entra en un bucle donde invoca \texttt{decode\_symbol} repetidamente. Dependiendo de la identidad geométrica del token recuperado, ocurren dos acciones:
+    \begin{itemize}
+        \item \textit{Literal puro ($< \texttt{END\_OF\_BLOCK}$):} El símbolo recuperado representa un byte crudo. Se emite directamente al archivo de salida y simultáneamente se registra en la ventana circular de historial.
+        \item \textit{Operador de Traslación ($> \texttt{END\_OF\_BLOCK}$):} El símbolo se identifica como una referencia espacial. Su valor algebraico se decodifica para obtener la longitud de la coincidencia (restando el \texttt{MATCH\_OFFSET}). Inmediatamente después, el hardware extrae los siguientes \texttt{DISTANCE\_BITS} (16 bits en crudo) del flujo, los cuales dictan el retroceso exacto en el historial. El decodificador procede a copiar la subcadena indicada expandiendo la redundancia original.
+    \end{itemize}
+    
+    \item \textbf{Cierre Topológico de la Partición:} La expansión del bloque continúa cíclicamente hasta que el flujo decodificado colapsa de manera forzosa en el centro reservado \texttt{END\_OF\_BLOCK}. Esta señal actúa como un delimitador algorítmico, terminando el bucle interno, limpiando el buffer de lectura y disparando el proceso de recuperación del siguiente bloque.
+\end{enumerate}
+\end{document}

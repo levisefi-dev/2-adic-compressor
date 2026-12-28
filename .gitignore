@@ -1,0 +1,58 @@
+# === Compilados y Releases ===
+build/
+dist/
+release/
+*.exe
+*.o
+*.obj
+*.dll
+*.a
+*.so
+*.dylib
+app_2adica
+motor_2adic
+test_prng
+temp_aislado.lz2
+
+# === Python / Entornos virtuales ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+
+# === IDEs y herramientas locales ===
+.vscode/
+.continue/
+.idea/
+*.swp
+*.swo
+
+# === Archivos temporales de LaTeX ===
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.out
+*.bbl
+*.blg
+
+# === Investigación, RAG y bibliografía local ===
+bibliografia/
+chroma_db_crypto/
+RAG.py
+
+# === Archivos de prueba y borradores locales ===
+*.lz2
+*.lv2
+datos_recuperados.bin
+prueba_heterogenea.bin
+screto.txt
+recovery.txt
+recuperacion.txt
+doc_rec.pdf
+documentation_rec.pdf
+documentacion_compresor_2adico.*
