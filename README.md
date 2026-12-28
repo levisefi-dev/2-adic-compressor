@@ -63,9 +63,10 @@ El motor traduce el árbol de Huffman de cada bloque de 32 KB a una partición d
 - Los centros canónicos se generan deterministamente a partir del arreglo de longitudes y se reflejan bit a bit (`reverse_bits`) para alinear la raíz del árbol con el bit menos significativo (LSB) que procesan `BitWriter` y `BitReader`.
 - En el modo cifrado, el generador dinámico **ABC** (derivado con SHA-256 mediante OpenSSL EVP y constantes topológicas de Kotomina) enmascara bit a bit cada centro y cada distancia LZ77 dentro de la **Capa Interna**, y envuelve el flujo final con un **Escudo Externo** independiente.
 
-Documentación académica completa incluida en el repositorio:
-- [docs/documentation.pdf](docs/documentation.pdf) ([fuente LaTeX](docs/documentation.tex)) — *Compresor Topológico 2-Ádico: Arquitectura Algorítmica y Embebimiento Geométrico*
-- [docs/ensayo_modular_2adico.pdf](docs/ensayo_modular_2adico.pdf) ([fuente LaTeX](docs/ensayo_modular_2adico.tex)) — *Compresión Criptográfica mediante Topología 2-ádica*
+Documentación teórica y formal incluida en el repositorio:
+- [docs/teoria_2adica.md](docs/teoria_2adica.md) — Explicación teórica completa en Markdown (topología $\mathbb{Z}_2$, Shannon vs. 2-ádico, LZ77 + Huffman canónico, T-funciones, cifrador ABC y análisis crítico de seguridad)
+- [docs/documentation.pdf](docs/documentation.pdf) ([fuente LaTeX](docs/documentation.tex)) — *Compresor Topológico 2-Ádico: Arquitectura Algorítmica, Embebimiento Geométrico y Cifrado ABC*
+- [docs/architecture.md](docs/architecture.md) — Especificación binaria del contenedor `.lz2` v2 y contrato CLI
 
 ---
 
