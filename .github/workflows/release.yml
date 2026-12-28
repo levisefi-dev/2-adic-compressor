@@ -27,6 +27,23 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-openssl
 
+      - name: Compilar motor C++ estático y ejecutar pruebas
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p build release
+          LINK_FLAGS="/ucrt64/lib/libcrypto.a -lws2_32 -lcrypt32 -lbcrypt -static-libgcc -static-libstdc++ -static"
+
+          g++ -std=c++17 -O2 -Wall -Wextra -Isrc \
+            src/abc_cipher.cpp src/compressor_2adic.cpp src/main.cpp \
+            -o build/archivero.exe $LINK_FLAGS
+
+          g++ -std=c++17 -O2 -Wall -Wextra -Isrc \
+            src/abc_cipher.cpp src/compressor_2adic.cpp tests/test_engine.cpp \
+            -o build/test_engine.exe $LINK_FLAGS
+
+          ./build/test_engine.exe "$(cygpath -w "$(pwd)/build/archivero.exe")"
+
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
@@ -37,36 +54,47 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compilar motor, ejecutar pruebas y empaquetar
+      - name: Empaquetar GUI, ZIP portable e instalador Inno Setup
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path build, release | Out-Null
-          $gpp = "C:\msys64\ucrt64\bin\g++.exe"
-          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
-          $inc = "C:\msys64\ucrt64\include"
-          $lib = "C:\msys64\ucrt64\lib"
-          $link = @("$lib\libcrypto.a", "-lws2_32", "-lcrypt32", "-lbcrypt", "-static-libgcc", "-static-libstdc++", "-static")
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path release | Out-Null
 
-          & $gpp -std=c++17 -O2 -Wall -Wextra -Isrc -I$inc -L$lib src/abc_cipher.cpp src/compressor_2adic.cpp src/main.cpp -o build/archivero.exe @link
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          & $gpp -std=c++17 -O2 -Wall -Wextra -Isrc -I$inc -L$lib src/abc_cipher.cpp src/compressor_2adic.cpp tests/test_engine.cpp -o build/test_engine.exe @link
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          ./build/test_engine.exe (Resolve-Path build/archivero.exe).Path
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          pyinstaller gui/Archivero2Adico.spec --distpath dist --workpath build/pyinstaller --noconfirm
+          python -m PyInstaller gui/Archivero2Adico.spec --distpath dist --workpath build/pyinstaller --noconfirm
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           Copy-Item build/archivero.exe dist/Archivero2Adico/archivero.exe -Force
 
           $ver = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v2.0.0" }
-          Compress-Archive -Path dist/Archivero2Adico/* -DestinationPath "release/Archivero2Adico-$ver-Windows-Portable.zip" -CompressionLevel Optimal
+          $zipPath = Join-Path (Get-Location) "release/Archivero2Adico-$ver-Windows-Portable.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            (Join-Path (Get-Location) "dist/Archivero2Adico"),
+            $zipPath,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
 
-          if (Get-Command ISCC.exe -ErrorAction SilentlyContinue) {
-            ISCC.exe installer/archivero_setup.iss
+          $isccCandidates = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          )
+          $isccPath = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $isccPath) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $isccPath = $cmd.Source }
           }
+          if (-not $isccPath) {
+            throw "No se encontró ISCC.exe (Inno Setup) en el runner de GitHub Actions."
+          }
+
+          Write-Host "Compilando instalador con: $isccPath"
+          & $isccPath installer/archivero_setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Get-ChildItem release | Select-Object Name, Length | Format-Table -AutoSize
 
       - name: Subir artefactos de compilación
         uses: actions/upload-artifact@v4

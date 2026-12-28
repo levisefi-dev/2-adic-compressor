@@ -4,7 +4,8 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52?logo=qt&logoColor=white)](https://www.riverbankcomputing.com/software/pyqt/)
 [![OpenSSL](https://img.shields.io/badge/Crypto-OpenSSL%20EVP-721412?logo=openssl&logoColor=white)](https://www.openssl.org/)
-[![Platform](https://img.shields.io/badge/Plataforma-Windows%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/)
+[![Platform](https://img.shields.io/badge/Plataforma-Windows%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/levisefi-dev/2-adic-compressor/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.0.0-brightgreen?logo=github)](https://github.com/levisefi-dev/2-adic-compressor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-yellow.svg)](LICENSE)
 
 **Archivero 2-Ádico** es un compresor y cifrador experimental de archivos que combina **filtrado LZ77**, **codificación de Huffman canónica reinterpretada en el anillo de enteros 2-ádicos $\mathbb{Z}_2$** y un **cifrador de flujo ABC de doble capa** que opera directamente sobre los bits de salida.
@@ -24,6 +25,52 @@
   - Ejecución asíncrona en segundo plano (`QThread`) con barra de progreso y reporte de ahorro de tamaño.
 - **Motor C++17 independiente y rápido**: compilado de forma estática sin DLLs externas en Windows, utilizable tanto desde la GUI como por línea de comandos (CLI).
 - **Compatibilidad hacia atrás**: extrae archivos cifrados creados con la versión v1.5 (`.lv2` / `.lz2` sin cabecera v2).
+
+---
+
+## ⬇️ Descarga e Instalación
+
+> **[Descargar la última versión (Windows x64) → Releases](https://github.com/levisefi-dev/2-adic-compressor/releases/latest)**
+
+Tienes tres formas de instalar o usar **Archivero 2-Ádico**:
+
+1. **Instalador de Windows (recomendado)**
+   1. Ve a la página de [Releases](https://github.com/levisefi-dev/2-adic-compressor/releases/latest) y descarga **`Archivero2Adico-v2.0.0-Setup.exe`**.
+   2. Ejecútalo y sigue el asistente (no requiere permisos de administrador si instalas solo para tu usuario).
+   3. El instalador crea accesos directos y asocia automáticamente las extensiones **`.lz2`** y **`.lv2`**.
+
+2. **Versión portable (sin instalación)**
+   1. Descarga **`Archivero2Adico-v2.0.0-Windows-Portable.zip`** desde [Releases](https://github.com/levisefi-dev/2-adic-compressor/releases/latest).
+   2. Descomprime la carpeta en cualquier ubicación.
+   3. Abre **`Archivero2Adico.exe`** (el motor `archivero.exe` ya está incluido dentro, sin DLLs externas).
+
+3. **Desde el código fuente**
+   Consulta la sección [Compilación desde código fuente](#%EF%B8%8F-compilación-desde-código-fuente) más abajo.
+
+---
+
+## 📊 Benchmarks y Pruebas Estadísticas
+
+Resumen de mediciones reales de la v2.0.0 (detalle completo y cómo reproducirlo en [docs/benchmarks.md](docs/benchmarks.md)):
+
+### Comparativa de compresión
+
+| Archivo de prueba | Original | **2-Ádico plano** | **2-Ádico cifrado** | `zlib` (lvl 6) | `bz2` (lvl 9) | `lzma` (p6) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Código + LaTeX (proyecto real) | 98,890 B | **+63.7%** (35.1 KB) | **+63.7%** | +74.3% | +75.7% | +76.4% |
+| Logs JSON estructurados | 262,144 B | **+95.1%** (12.4 KB) | **+95.1%** | +97.2% | +98.7% | +99.3% |
+| Binario heterogéneo (256 KB) | 262,144 B | **+47.8%** (133.7 KB) | **+47.8%** | +49.0% | +49.3% | +48.9% |
+| PDF real (`documentation.pdf`) | 556,037 B | **+7.1%** (504.7 KB) | **+7.1%** | +9.9% | +9.0% | +10.4% |
+| Alta entropía / ruido (128 KB) | 131,072 B | -1.7% | -1.7% | -0.0% | -0.8% | -0.1% |
+
+### Cifrador ABC: métricas criptográficas y Dieharder
+
+| Prueba | Resultado |
+| --- | --- |
+| Entropía de Shannon (`.lz2` cifrado, código + LaTeX) | **7.9946 bits/byte** (ideal `8.0000`) |
+| Uniformidad $\chi^2$ (`df = 255`) | **271.12** (`z = +0.71`) |
+| Avalancha (1 carácter distinto en clave) | **50.01%** de bits distintos (ideal `~50%`) |
+| Batería **Dieharder 3.31.1** (16 pruebas `Good` / 48 subpruebas) | **46 `PASSED`**, **2 `WEAK`** (`sts_serial`), **0 `FAILED`** |
 
 ---
 
@@ -67,15 +114,7 @@ Documentación teórica y formal incluida en el repositorio:
 - [docs/teoria_2adica.md](docs/teoria_2adica.md) — Explicación teórica completa en Markdown (topología $\mathbb{Z}_2$, Shannon vs. 2-ádico, LZ77 + Huffman canónico, T-funciones, cifrador ABC y análisis crítico de seguridad)
 - [docs/documentation.pdf](docs/documentation.pdf) ([fuente LaTeX](docs/documentation.tex)) — *Compresor Topológico 2-Ádico: Arquitectura Algorítmica, Embebimiento Geométrico y Cifrado ABC*
 - [docs/architecture.md](docs/architecture.md) — Especificación binaria del contenedor `.lz2` v2 y contrato CLI
-
----
-
-## 📥 Instalación
-
-Descarga la última versión desde la sección **Releases** de GitHub:
-
-- **Instalador para Windows (`Archivero2Adico-v2.0.0-Setup.exe`)**: instala la aplicación y asocia automáticamente las extensiones `.lz2` y `.lv2`.
-- **Versión portable (`Archivero2Adico-v2.0.0-Windows-Portable.zip`)**: descomprime y ejecuta `Archivero2Adico.exe` sin instalar nada.
+- [docs/benchmarks.md](docs/benchmarks.md) — Comparativas de compresión, entropía, avalancha y resultados de Dieharder
 
 ---
 
